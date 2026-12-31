@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Countdown Button & Fireworks</title>
+    <link rel="stylesheet" href="countdown.css">
+</head>
+<body>
+    <button id="btn">រាប់ថយ</button>
+    <span id="message"></span>
+    <canvas id="canvas"></canvas>
+
+    <audio id="bgMusic" src="alone.mp4" preload="auto"></audio>
+
+    <script>
+        const btn = document.getElementById("btn");
+        const message = document.getElementById("message");
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+        const bgMusic = document.getElementById("bgMusic");
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener("resize", resizeCanvas);
+
+        /* >>> ជំនួសបន្ទាត់ខាងក្រោម ដោយបន្ទាត់ const FIGURE_HTML = ... ពីឯកសារចាស់ <<< */
+        const FIGURE_HTML = '';
+
+        btn.addEventListener("click", () => {
+            let count = 3;
+            btn.disabled = true;
+            btn.innerText = String(count);
+
+            const timer = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    btn.innerText = String(count);
+                } else {
+                    clearInterval(timer);
+                    btn.style.display = "none";
+                    message.innerHTML =
+                        '<span class="m-hello">ឆ្លងឆ្នាំ </span>' +
+                        '<span class="m-stage">' +
+                            '<span class="m-year" data-text="2027"><span class="m-num">2027</span></span>' +
+                            FIGURE_HTML +
+                        '</span>';
+                    message.classList.add("animate");
+                    startFireworks();
+                    bgMusic.currentTime = 0;
+                    bgMusic.play().catch(error => console.log("Audio play error:", error));
+                }
+            }, 1000);
+        });
+
+        bgMusic.addEventListener("ended", () => {
+            stopFireworks();
+            message.classList.remove("animate");
+            message.innerHTML = "";
+            btn.style.display = "";
+            btn.disabled = false;
+            btn.innerText = "រាប់ថយ";
+        });
+    </script>
+    <script>
+(() => {
+        /* ===== ផ្កាភ្លើងថ្មី៖ គ្រាប់ហោះឡើង, បេះដូង, រង្វង់, អក្សរលេខឆ្នាំ, គោមយក្ស ===== */
+        let rockets = [], sparks = [], lanterns = [];
+        let animationId = null, fireworkTimer = null, shots = 0;
+
+        const rand = (a, b) => a + Math.random() * (b - a);
+
+        // បាញ់គ្រាប់មួយពីក្រោម ទៅកាន់ចំណុច (tx, ty)
+        function launch(tx = rand(.1, .9) * canvas.width, ty = rand(.1, .45) * canvas.height) {
+            const type = ["ball", "heart", "ring"][shots++ % 3];
+            rockets.push({ x: tx + rand(-60, 60), y: canvas.height, tx, ty, t: 0, hue: rand(0, 360), type });
+        }
+
+        function addSpark(x, y, vx, vy, hue, life = 75) {
+            sparks.push({ x, y, vx, vy, hue, life, max: life });
+        }
+
+        function burst(r) {
+            const n = r.type === "ball" ? 90 : 60;
+            for (let i = 0; i < n; i++) {
+                const a = (i / n) * Math.PI * 2;
+                let vx = Math.cos(a), vy = Math.sin(a), k = 4;
+                if (r.type === "heart") {
+                    vx = Math.pow(Math.sin(a), 3);
+                    vy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16;
+                } else if (r.type === "ball") {
+                    k = rand(1, 5);
+                }
+                addSpark(r.tx, r.ty, vx * k, vy * k, r.hue + rand(-20, 20));
+            }
+        }
+
+        // ផ្កាភ្លើងប្រមូលគ្នាជាលេខឆ្នាំ
+        function writeYear() {
+            const num = message.querySelector(".m-num");
+            if (!num) return;
+            const off = document.createElement("canvas");
+            const w = off.width = Math.min(canvas.width, 600);
+            const h = off.height = Math.round(w * .35);
+            const o = off.getContext("2d");
+            o.font = `900 ${Math.round(w * .28)}px sans-serif`;
+            o.textAlign = "center";
+            o.textBaseline = "middle";
+            o.fillText(num.textContent, w / 2, h / 2);
+            const data = o.getImageData(0, 0, w, h).data;
+            const left = (canvas.width - w) / 2, top = canvas.height * .06;
+            for (let y = 0; y < h; y += 5) {
+                for (let x = 0; x < w; x += 5) {
+                    if (data[(y * w + x) * 4 + 3] > 128) {
+                        sparks.push({ x: canvas.width / 2, y: top + h / 2, tx: left + x, ty: top + y,
+                            vx: rand(-9, 9), vy: rand(-9, 9), hue: 35 + x / w * 20, life: 210, max: 210 });
+                    }
+                }
+            }
+        }
+
+        function newLantern(y = canvas.height + 30) {
+            return { x: rand(0, canvas.width), y, s: rand(8, 18), v: rand(.3, .8), p: rand(0, 6) };
+        }
+
+        function drawLantern(l) {
+            l.y -= l.v;
+            l.p += .015;
+            const x = l.x + Math.sin(l.p) * 14;
+            ctx.fillStyle = "rgba(255, 150, 50, .8)";
+            ctx.beginPath();
+            ctx.moveTo(x - l.s * .7, l.y);
+            ctx.quadraticCurveTo(x, l.y - l.s * 1.3, x + l.s * .7, l.y);
+            ctx.lineTo(x + l.s * .45, l.y + l.s);
+            ctx.lineTo(x - l.s * .45, l.y + l.s);
+            ctx.fill();
+            ctx.fillStyle = "#fff3b0";
+            ctx.fillRect(x - l.s * .2, l.y + l.s * .7, l.s * .4, l.s * .3);
+            if (l.y < -40) Object.assign(l, newLantern());
+        }
+
+        function animate() {
+            ctx.globalCompositeOperation = "destination-out";
+            ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.globalCompositeOperation = "source-over";
+            lanterns.forEach(drawLantern);
+            ctx.globalCompositeOperation = "lighter";
+
+            for (let i = rockets.length - 1; i >= 0; i--) {
+                const r = rockets[i];
+                r.t += .025;
+                const e = 1 - Math.pow(1 - r.t, 2);
+                ctx.fillStyle = "#ffe9a8";
+                ctx.fillRect(r.x + (r.tx - r.x) * e - 1.5, r.y + (r.ty - r.y) * e, 3, 7);
+                if (r.t >= 1) { burst(r); rockets.splice(i, 1); }
+            }
+
+            for (let i = sparks.length - 1; i >= 0; i--) {
+                const p = sparks[i];
+                if (p.tx !== undefined && p.life > 60) {   // ហោះទៅរកទីតាំងអក្សរ
+                    p.vx = (p.vx + (p.tx - p.x) * .02) * .85;
+                    p.vy = (p.vy + (p.ty - p.y) * .02) * .85;
+                } else {                                    // ធ្លាក់រសាត់
+                    p.vx *= .96;
+                    p.vy = p.vy * .96 + .05;
+                }
+                p.x += p.vx;
+                p.y += p.vy;
+                if (--p.life <= 0) { sparks.splice(i, 1); continue; }
+                ctx.fillStyle = `hsla(${p.hue}, 100%, 65%, ${Math.min(1, p.life / 50)})`;
+                ctx.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4);
+            }
+            ctx.globalCompositeOperation = "source-over";
+            animationId = requestAnimationFrame(animate);
+        }
+
+        window.startFireworks = function () {
+            stopFireworks();
+            lanterns = Array.from({ length: 14 }, () => newLantern(rand(.4, 1.3) * canvas.height));
+            animate();
+            writeYear();
+            let tick = 0;
+            fireworkTimer = setInterval(() => {
+                launch();
+                if (++tick % 12 === 0) writeYear();
+            }, 700);
+        };
+
+        window.stopFireworks = function () {
+            clearInterval(fireworkTimer);
+            cancelAnimationFrame(animationId);
+            fireworkTimer = animationId = null;
+            rockets = []; sparks = []; lanterns = [];
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        };
+
+        // ចុច ឬប៉ះអេក្រង់ ដើម្បីបាញ់ផ្កាភ្លើងដោយខ្លួនឯង
+        window.addEventListener("pointerdown", e => {
+            if (fireworkTimer) launch(e.clientX, e.clientY);
+        });
+})();
+    </script>
+</body>
+</html>
