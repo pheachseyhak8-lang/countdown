@@ -7,11 +7,11 @@
     <link rel="stylesheet" href="countdown.css">
 </head>
 <body>
-    <button id="btn">រាប់ថយ</button>
+    <button id="btn"></button>
     <span id="message"></span>
     <canvas id="canvas"></canvas>
 
-    <audio id="bgMusic" src="SAD.mp4" preload="auto"></audio>
+    <audio id="bgMusic" src="song.mp3" preload="auto"></audio>
 
     <script>
         const btn = document.getElementById("btn");
@@ -62,7 +62,7 @@
             message.innerHTML = "";
             btn.style.display = "";
             btn.disabled = false;
-            btn.innerText = "រាប់ថយ";
+            btn.innerText = "";
         });
     </script>
     <script>
